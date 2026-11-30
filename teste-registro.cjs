@@ -168,11 +168,22 @@ test("Curitiba: teto do FUNREJUS, UPF vencida e ajuste confirmado", () => {
   assert.equal(calcularRegistro({...input,base:403462500}).funrejus,806925);
   assert.equal(calcularRegistro({...input,base:403463000}).funrejus,806925);
   assert.equal(calcularRegistro({...input,base:400000000}).funrejus,800000);
-  const next=calcularRegistro({...input,data:new Date(2026,10,1)});
-  assert.equal(next.funrejus,null);
-  assert.equal(next.completo,false);
-  assert.match(next.pendencias.join(" "),/UPF/);
-  assert.equal(calcularRegistro({...input,data:new Date(2026,10,1),funrejusPR:40000}).completo,true);
+  // Novembro/2026: UPF R$ 153,50, teto R$ 8.135,50
+  const nov=calcularRegistro({...input,base:500000000,data:new Date(2026,10,30)});
+  assert.equal(nov.tetoFunrejus,813550);
+  assert.equal(nov.funrejus,813550);
+  assert.equal(nov.mesUPF,"2026-11");
+  // Mês sem UPF cadastrada: usa a última UPF disponível, sem deixar pendente
+  const dez=calcularRegistro({...input,data:new Date(2026,11,15)});
+  assert.equal(dez.mesUPF,"2026-11");
+  assert.equal(dez.funrejus,40000);
+  assert.equal(dez.completo,true);
+  // Antes da primeira UPF cadastrada: continua pendente
+  const antes=calcularRegistro({...input,data:new Date(2026,8,1)});
+  assert.equal(antes.funrejus,null);
+  assert.equal(antes.completo,false);
+  assert.match(antes.pendencias.join(" "),/UPF/);
+  assert.equal(calcularRegistro({...input,data:new Date(2026,8,1),funrejusPR:40000}).completo,true);
   const zero=calcularRegistro({...input,selosPR:0,fundosPR:0,funrejusPR:0,issPercentual:0});
   assert.equal(zero.total,179752);
   assert.equal(zero.completo,true);
@@ -678,4 +689,11 @@ test("ITBI isento: Porto Alegre + Caixa MCMV com compra até R$ 332.260,50", () 
   assert.ok(calcularITBI({ ...base, compra: 30000000, banco: "itau", modalidade: "imobiliario" }).total > 0);
   assert.ok(calcularITBI({ ...base, municipio: "Canoas", compra: 30000000, banco: "caixa", modalidade: "mcmv" }).total > 0);
   assert.ok(calcularITBI({ ...base, compra: 30000000 }).total > 0, "sem banco informado mantém a regra anterior");
+});
+
+test("Curitiba em novembro/2026: FUNREJUS somado ao registro (sem pendência)", () => {
+  const r=calcularRegistro({uf:"PR",municipio:"Curitiba",base:20000000,divida:16000000,data:new Date(2026,10,30)});
+  assert.equal(r.funrejus,40000);
+  assert.equal(r.completo,true);
+  assert.equal(r.total,269531);
 });

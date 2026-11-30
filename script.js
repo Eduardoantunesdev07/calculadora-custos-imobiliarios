@@ -156,7 +156,8 @@ const ISS_INFORMADO = { "RS/Porto Alegre": 5.26 };
 const CURITIBA_REGISTRO = {
   iss: 5, fundepBP: 500, funrejusBP: 20,
   seloRegistro: 800, seloPequeno: 100, seloPrenotacao: 25,
-  upfPorMes: { "2026-10": 15225 }, multiplicadorTeto: 53
+  // UPF/PR em centavos, por mês. Sem UPF do mês corrente, usa a última cadastrada (ver calcularRegistro).
+  upfPorMes: { "2026-10": 15225, "2026-11": 15350 }, multiplicadorTeto: 53
 };
 
 function seloRS(baseCentavos, emolumentoOriginal) {
@@ -202,8 +203,11 @@ function calcularRegistro({ uf, municipio = null, base, divida, sfh = false, iss
   const fundosAjustados = fundosPR !== null;
   const funrejusAjustado = funrejusPR !== null;
   let tetoFunrejus = null;
+  let mesUPF = null;
   if (padraoCuritiba) {
-    const upf = CURITIBA_REGISTRO.upfPorMes[today.slice(0, 7)];
+    // Usa a UPF do mês; se ainda não cadastrada, a mais recente anterior (o detalhamento informa o mês usado).
+    mesUPF = Object.keys(CURITIBA_REGISTRO.upfPorMes).filter((mes) => mes <= today.slice(0, 7)).sort().pop() ?? null;
+    const upf = mesUPF === null ? undefined : CURITIBA_REGISTRO.upfPorMes[mesUPF];
     tetoFunrejus = upf === undefined ? null : upf * CURITIBA_REGISTRO.multiplicadorTeto;
     const selo = (valor) => valor > 3200 ? CURITIBA_REGISTRO.seloRegistro : CURITIBA_REGISTRO.seloPequeno;
     selosPR ??= selo(compra) + (divida > 0 ? selo(garantia) : 0) + 2 * CURITIBA_REGISTRO.seloPrenotacao;
@@ -243,7 +247,7 @@ function calcularRegistro({ uf, municipio = null, base, divida, sfh = false, iss
     if (fundosAjustados) linhas.push({ descricao: "FUNDEP (total ajustado)", emolumento: 0, fundep: fundosPR, selo: 0, taxa: 0, subtotal: fundosPR });
     selos = selosPR;
     fundos = fundosPR;
-    if (funrejusPR === null) pendencias.push("FUNREJUS: atualizar UPF/PR do mês ou informar a guia");
+    if (funrejusPR === null) pendencias.push("FUNREJUS: cadastrar UPF/PR ou informar a guia");
   } else {
     add("Registro da compra e venda", compra, null, compra, true);
     if (divida > 0) add("Registro da garantia", garantia, null, garantia, true);
@@ -264,7 +268,7 @@ function calcularRegistro({ uf, municipio = null, base, divida, sfh = false, iss
   const total = subtotal + (iss ?? 0) + (padraoCuritiba ? funrejus ?? 0 : 0);
   if (!Number.isSafeInteger(total)) throw new Error("O total do registro excede o limite de cálculo.");
   return { total, compra, garantia, base, divida, desconto, processamento, prenotacao, emolumentos, selos,
-    subtotal, iss, issPercentual, funrejus, fundos, arquivamento, taxaJudiciaria, padraoCuritiba, referenciaRIB, tetoFunrejus, linhas, pendencias, completo: pendencias.length === 0,
+    subtotal, iss, issPercentual, funrejus, fundos, arquivamento, taxaJudiciaria, padraoCuritiba, referenciaRIB, tetoFunrejus, mesUPF, linhas, pendencias, completo: pendencias.length === 0,
     motivo: pendencias.length ? `Registro parcial. Pendente: ${pendencias.join(", ")}.` : "Registro estimado com despesas calculadas.", tabela: table };
 }
 
@@ -639,7 +643,7 @@ function renderRegistration() {
   get("registro-total").textContent = formatMoney(estimate.total);
   const benefit = estimate.desconto ? "1ª aquisição SFH: redução de 50% nos emolumentos, condicionada à confirmação do enquadramento. Selos não foram reduzidos automaticamente."
     : "Sem benefício selecionado.";
-  const curitibaNote = estimate.padraoCuritiba ? ` ${estimate.referenciaRIB ? "Referência RIB: emolumento da garantia = 50% do emolumento da compra; não é a Tabela XIII cadastrada." : "Tabela XIII TJPR: garantia calculada pela faixa da dívida."} Uma prenotação e um arquivamento; selos por ato; FUNDEP 5% por ato; taxa judiciária 25% nos dois atos menores. FUNREJUS 0,2% sobre a compra, sem presumir isenção. Teto de 53 UPF/PR no mês: ${formatMoney(estimate.tetoFunrejus)}. O site RIB informa UPF de abril/2024; o projeto usa o mês cadastrado atual. Ajustes substituem o padrão; atos adicionais não incluídos.` : "";
+  const curitibaNote = estimate.padraoCuritiba ? ` ${estimate.referenciaRIB ? "Referência RIB: emolumento da garantia = 50% do emolumento da compra; não é a Tabela XIII cadastrada." : "Tabela XIII TJPR: garantia calculada pela faixa da dívida."} Uma prenotação e um arquivamento; selos por ato; FUNDEP 5% por ato; taxa judiciária 25% nos dois atos menores. FUNREJUS 0,2% sobre a compra, sem presumir isenção. Teto de 53 UPF/PR: ${formatMoney(estimate.tetoFunrejus)}${estimate.mesUPF ? ` (UPF de ${estimate.mesUPF.slice(5)}/${estimate.mesUPF.slice(0, 4)})` : ""}. O site RIB informa UPF de abril/2024; o projeto usa a UPF mais recente cadastrada. Ajustes substituem o padrão; atos adicionais não incluídos.` : "";
   get("registro-observacao").textContent = `${estimate.motivo} ${benefit} ${get("registro-iss-nota").textContent} Base estimada pelo valor de compra; a avaliação fiscal ou o contrato podem exigir outro valor. ${estimate.tabela.versao}. Revisada em ${estimate.tabela.revisadoEm}; revisar até ${estimate.tabela.revisarAte}.${curitibaNote}`;
   get("registro-selo-fonte-wrap").hidden = get("uf").value !== "RS";
   get("registro-fonte-resumo").href = estimate.tabela.fonte;
