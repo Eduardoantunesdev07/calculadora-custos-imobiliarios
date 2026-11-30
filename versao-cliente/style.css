@@ -275,10 +275,3 @@ main { max-width: 1180px; }
 
 @media (max-width: 1100px) { .simulator { grid-template-columns: 330px minmax(0, 1fr); } }
 @media (max-width: 780px) { .simulator { grid-template-columns: 1fr; } .results-card { padding: 20px 16px; } }
-@media print {
-  .results-card { border: 0; padding: 0; }
-  .empty-state, .fill-hint { display: none !important; }
-  .cost-list dt, .cost-list dd { font-size: 12px; }
-  .item-note { color: #555; }
-  #local-resumo { display: block !important; }
-}

@@ -49,13 +49,15 @@ const ITBI_PADROES = {
   "RS/São Leopoldo": { financiamento: 50, fgts: 50, proprios: 200, limite: null },
   "RS/Alvorada": { financiamento: 100, fgts: 300, proprios: 300, limite: null }
 };
+// Isenção RTx (30/11/2026): Porto Alegre + Caixa + MCMV, valor de compra até R$ 332.260,50 → ITBI R$ 0,00.
+const ITBI_ISENCAO_MCMV_POA = { chave: "RS/Porto Alegre", banco: "caixa", modalidade: "mcmv", limiteCompra: 33226050 };
 const ITBI_CURITIBA_FONTE = "https://legisladocexterno.curitiba.pr.gov.br/VisualizarHTML.aspx?id=454104";
 
 function impostoEmCentavos(base, aliquotaBP) {
   return Number((BigInt(base) * BigInt(aliquotaBP) + 5000n) / 10000n);
 }
 
-function calcularITBI({ uf, municipio, compra, financiado, fgts, subsidio, valorVenal = null }) {
+function calcularITBI({ uf, municipio, compra, financiado, fgts, subsidio, valorVenal = null, banco = null, modalidade = null }) {
   const key = `${uf}/${municipio}`;
   const profile = ITBI_PADROES[key];
   if (!profile && key !== "PR/Curitiba") throw new Error("Não há padrão de ITBI para este município.");
@@ -68,6 +70,12 @@ function calcularITBI({ uf, municipio, compra, financiado, fgts, subsidio, valor
   const recursos = BigInt(compra) - BigInt(financiado) - BigInt(fgts) - BigInt(subsidio);
   if (recursos < 0n) throw new Error("A soma do financiamento, FGTS e subsídio não pode superar o valor de compra.");
   const proprios = Number(recursos);
+  const isencao = ITBI_ISENCAO_MCMV_POA;
+  if (key === isencao.chave && banco === isencao.banco && modalidade === isencao.modalidade && compra <= isencao.limiteCompra) {
+    return { total: 0, isento: true, proprios, subsidio, excedente: 0, profile,
+      linhas: [{ descricao: "Isenção MCMV (Caixa), imóvel até R$ 332.260,50", base: compra, aliquotaBP: 0, imposto: 0 }],
+      motivo: "Isenção de ITBI: Porto Alegre, Caixa MCMV, valor de compra até R$ 332.260,50 (padrão RTx)." };
+  }
   const linhas = [];
   const add = (descricao, base, aliquotaBP) => linhas.push({ descricao, base, aliquotaBP, imposto: impostoEmCentavos(base, aliquotaBP) });
   let excedente = 0;
@@ -333,7 +341,8 @@ function calcularEstimativa(d) {
   if (d.primeiraAquisicao && d.financiado === 0) erro("primeira-sim", "A redução de 1ª aquisição exige financiamento. Marque “Não” ou informe o valor financiado.");
 
   let itbi, registro;
-  try { itbi = calcularITBI({ uf: d.uf, municipio: d.municipio, compra: d.compra, financiado: d.financiado, fgts: d.fgts, subsidio: d.subsidio }); }
+  try { itbi = calcularITBI({ uf: d.uf, municipio: d.municipio, compra: d.compra, financiado: d.financiado, fgts: d.fgts, subsidio: d.subsidio,
+      banco: d.banco, modalidade: d.modalidade }); }
   catch (e) { erro("compra", e.message); }
   try {
     registro = calcularRegistro({
@@ -349,7 +358,7 @@ function calcularEstimativa(d) {
   const taxa = taxaBancaria(d.banco, d.modalidade, d.financiado);
   const despachante = DESPACHANTE_PADRAO;
   const itens = [
-    { id: "itbi", nome: "ITBI", valor: itbi.total, nota: d.uf === "PR" ? "Faixas do município sobre o valor de compra" : "Alíquotas do município por origem do recurso" },
+    { id: "itbi", nome: "ITBI", valor: itbi.total, nota: itbi.isento ? "Isento: Caixa MCMV em Porto Alegre, imóvel até R$ 332.260,50" : d.uf === "PR" ? "Faixas do município sobre o valor de compra" : "Alíquotas do município por origem do recurso" },
     { id: "registro", nome: "Registro do imóvel", valor: registro.total, parcial: !registro.completo,
       nota: registro.total === null ? "A confirmar com o cartório" : (registro.desconto ? "Com redução de 50% nos emolumentos (1ª aquisição)" : "Emolumentos, selos e ISS do cartório") },
     { id: "taxa", nome: "Taxa bancária", valor: taxa, nota: descricaoTaxa(d.banco, d.modalidade) },

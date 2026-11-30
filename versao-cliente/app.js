@@ -11,7 +11,6 @@
   const moneyIds = ["compra", "financiado", "fgts", "subsidio"];
   const currency = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
   const fmt = (cents) => (cents === null ? "A confirmar" : currency.format(cents / 100));
-  let ultimoResultado = false;
 
   /* ---------- Tema (mesmo comportamento do sistema interno) ---------- */
   const THEME_KEY = "rtx-theme";
@@ -116,8 +115,6 @@
     form.querySelectorAll("[aria-invalid]").forEach((el) => el.removeAttribute("aria-invalid"));
     get("resultado").hidden = true;
     get("vazio").hidden = false;
-    get("imprimir").disabled = true;
-    ultimoResultado = false;
   }
 
   function calcular() {
@@ -141,12 +138,9 @@
 
       get("entrada").textContent = fmt(r.recursosProprios);
       get("desembolso").textContent = fmt(r.recursosProprios + r.total);
-      get("data-impressao").textContent = `Simulação gerada em ${new Date().toLocaleString("pt-BR")}.`;
 
       get("vazio").hidden = true;
       get("resultado").hidden = false;
-      get("imprimir").disabled = false;
-      ultimoResultado = true;
       if (window.matchMedia("(max-width: 780px)").matches) get("resultado-titulo").scrollIntoView({ behavior: "smooth", block: "start" });
       return true;
     } catch (issue) {
@@ -166,7 +160,6 @@
     limpar();
   });
   form.addEventListener("submit", (event) => { event.preventDefault(); calcular(); });
-  get("imprimir").addEventListener("click", () => { if (ultimoResultado || calcular()) window.print(); });
 
   atualizarMunicipios();
   atualizarModalidades();
