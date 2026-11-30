@@ -171,7 +171,8 @@ const ISS_INFORMADO = { "RS/Porto Alegre": 5.26 };
 const CURITIBA_REGISTRO = {
   iss: 5, fundepBP: 500, funrejusBP: 20,
   seloRegistro: 800, seloPequeno: 100, seloPrenotacao: 25,
-  upfPorMes: { "2026-10": 15225 }, multiplicadorTeto: 53
+  // UPF/PR em centavos, por mês. Sem UPF do mês corrente, usa a última cadastrada (ver calcularRegistro).
+  upfPorMes: { "2026-10": 15225, "2026-11": 15350 }, multiplicadorTeto: 53
 };
 
 function seloRS(baseCentavos, emolumentoOriginal) {
@@ -217,8 +218,11 @@ function calcularRegistro({ uf, municipio = null, base, divida, sfh = false, iss
   const fundosAjustados = fundosPR !== null;
   const funrejusAjustado = funrejusPR !== null;
   let tetoFunrejus = null;
+  let mesUPF = null;
   if (padraoCuritiba) {
-    const upf = CURITIBA_REGISTRO.upfPorMes[today.slice(0, 7)];
+    // Usa a UPF do mês; se ainda não cadastrada, a mais recente anterior (o detalhamento informa o mês usado).
+    mesUPF = Object.keys(CURITIBA_REGISTRO.upfPorMes).filter((mes) => mes <= today.slice(0, 7)).sort().pop() ?? null;
+    const upf = mesUPF === null ? undefined : CURITIBA_REGISTRO.upfPorMes[mesUPF];
     tetoFunrejus = upf === undefined ? null : upf * CURITIBA_REGISTRO.multiplicadorTeto;
     const selo = (valor) => valor > 3200 ? CURITIBA_REGISTRO.seloRegistro : CURITIBA_REGISTRO.seloPequeno;
     selosPR ??= selo(compra) + (divida > 0 ? selo(garantia) : 0) + 2 * CURITIBA_REGISTRO.seloPrenotacao;
@@ -258,7 +262,7 @@ function calcularRegistro({ uf, municipio = null, base, divida, sfh = false, iss
     if (fundosAjustados) linhas.push({ descricao: "FUNDEP (total ajustado)", emolumento: 0, fundep: fundosPR, selo: 0, taxa: 0, subtotal: fundosPR });
     selos = selosPR;
     fundos = fundosPR;
-    if (funrejusPR === null) pendencias.push("FUNREJUS: atualizar UPF/PR do mês ou informar a guia");
+    if (funrejusPR === null) pendencias.push("FUNREJUS: cadastrar UPF/PR ou informar a guia");
   } else {
     add("Registro da compra e venda", compra, null, compra, true);
     if (divida > 0) add("Registro da garantia", garantia, null, garantia, true);
@@ -279,7 +283,7 @@ function calcularRegistro({ uf, municipio = null, base, divida, sfh = false, iss
   const total = subtotal + (iss ?? 0) + (padraoCuritiba ? funrejus ?? 0 : 0);
   if (!Number.isSafeInteger(total)) throw new Error("O total do registro excede o limite de cálculo.");
   return { total, compra, garantia, base, divida, desconto, processamento, prenotacao, emolumentos, selos,
-    subtotal, iss, issPercentual, funrejus, fundos, arquivamento, taxaJudiciaria, padraoCuritiba, referenciaRIB, tetoFunrejus, linhas, pendencias, completo: pendencias.length === 0,
+    subtotal, iss, issPercentual, funrejus, fundos, arquivamento, taxaJudiciaria, padraoCuritiba, referenciaRIB, tetoFunrejus, mesUPF, linhas, pendencias, completo: pendencias.length === 0,
     motivo: pendencias.length ? `Registro parcial. Pendente: ${pendencias.join(", ")}.` : "Registro estimado com despesas calculadas.", tabela: table };
 }
 
@@ -360,7 +364,7 @@ function calcularEstimativa(d) {
   const itens = [
     { id: "itbi", nome: "ITBI", valor: itbi.total, nota: itbi.isento ? "Isento: Caixa MCMV em Porto Alegre, imóvel até R$ 332.260,50" : d.uf === "PR" ? "Faixas do município sobre o valor de compra" : "Alíquotas do município por origem do recurso" },
     { id: "registro", nome: "Registro do imóvel", valor: registro.total, parcial: !registro.completo,
-      nota: registro.total === null ? "A confirmar com o cartório" : (registro.desconto ? "Com redução de 50% nos emolumentos (1ª aquisição)" : "Emolumentos, selos e ISS do cartório") },
+      nota: registro.total === null ? "A confirmar com o cartório" : (registro.desconto ? "Com redução de 50% nos emolumentos (1ª aquisição)" : d.uf === "PR" ? "Emolumentos, selos, FUNDEP, FUNREJUS e ISS" : "Emolumentos, selos e ISS do cartório") },
     { id: "taxa", nome: "Taxa bancária", valor: taxa, nota: descricaoTaxa(d.banco, d.modalidade) },
     { id: "despachante", nome: "Despachante", valor: despachante, nota: "Valor de referência" }
   ];
