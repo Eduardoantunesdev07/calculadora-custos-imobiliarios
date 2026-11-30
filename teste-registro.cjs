@@ -597,6 +597,8 @@ test("ITBI: ausencia e valores invalidos nao geram zero", () => {
 test("ITBI automatico: altera a operacao e mantém resumo e tabela consistentes", () => {
   const p=page("automatico");
   assert.equal(p.elements.itbi.readOnly,true);
+  assert.equal(p.elements.itbi.value,"0,00", "Porto Alegre + Caixa MCMV até R$ 332.260,50 é isento");
+  p.set("modalidade","sbpe","change");
   assert.equal(p.elements.itbi.value,"950,00");
   p.set("fgts",0);p.set("subsidio",0);
   assert.equal(p.elements.itbi.value,"2.000,00");
@@ -610,7 +612,7 @@ test("ITBI automatico: altera a operacao e mantém resumo e tabela consistentes"
 });
 
 test("ITBI manual: guarda ajuste da operacao e limpa valor ao trocar municipio", () => {
-  const p=page("automatico");p.set("itbi-modo","manual","change");
+  const p=page("automatico");p.set("modalidade","sbpe","change");p.set("itbi-modo","manual","change");
   assert.equal(p.elements.itbi.readOnly,false);
   assert.equal(p.elements.itbi.value,"");
   p.set("itbi",1234);p.set("itbi-modo","automatico","change");assert.equal(p.elements.itbi.value,"950,00");
@@ -663,4 +665,17 @@ test("Curitiba: FUNREJUS automatico, ajustado e isento no registro e no resumo",
   p.set("uf","RS","change");
   assert.equal(p.elements["registro-funrejus-pr"].value,"");
   assert.equal(p.elements["registro-ajustes-pr"].hidden,true);
+});
+
+test("ITBI isento: Porto Alegre + Caixa MCMV com compra até R$ 332.260,50", () => {
+  const base = { uf: "RS", municipio: "Porto Alegre", financiado: 25000000, fgts: 2000000, subsidio: 1000000 };
+  const isento = calcularITBI({ ...base, compra: 33226050, banco: "caixa", modalidade: "mcmv" });
+  assert.equal(isento.total, 0);
+  assert.equal(isento.isento, true);
+  const acima = calcularITBI({ ...base, compra: 33226051, banco: "caixa", modalidade: "mcmv" });
+  assert.ok(acima.total > 0);
+  assert.ok(calcularITBI({ ...base, compra: 30000000, banco: "caixa", modalidade: "sbpe" }).total > 0);
+  assert.ok(calcularITBI({ ...base, compra: 30000000, banco: "itau", modalidade: "imobiliario" }).total > 0);
+  assert.ok(calcularITBI({ ...base, municipio: "Canoas", compra: 30000000, banco: "caixa", modalidade: "mcmv" }).total > 0);
+  assert.ok(calcularITBI({ ...base, compra: 30000000 }).total > 0, "sem banco informado mantém a regra anterior");
 });

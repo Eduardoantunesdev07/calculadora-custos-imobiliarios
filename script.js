@@ -34,13 +34,15 @@ const ITBI_PADROES = {
   "RS/São Leopoldo": { financiamento: 50, fgts: 50, proprios: 200, limite: null },
   "RS/Alvorada": { financiamento: 100, fgts: 300, proprios: 300, limite: null }
 };
+// Isenção RTx (30/11/2026): Porto Alegre + Caixa + MCMV, valor de compra até R$ 332.260,50 → ITBI R$ 0,00.
+const ITBI_ISENCAO_MCMV_POA = { chave: "RS/Porto Alegre", banco: "caixa", modalidade: "mcmv", limiteCompra: 33226050 };
 const ITBI_CURITIBA_FONTE = "https://legisladocexterno.curitiba.pr.gov.br/VisualizarHTML.aspx?id=454104";
 
 function impostoEmCentavos(base, aliquotaBP) {
   return Number((BigInt(base) * BigInt(aliquotaBP) + 5000n) / 10000n);
 }
 
-function calcularITBI({ uf, municipio, compra, financiado, fgts, subsidio, valorVenal = null }) {
+function calcularITBI({ uf, municipio, compra, financiado, fgts, subsidio, valorVenal = null, banco = null, modalidade = null }) {
   const key = `${uf}/${municipio}`;
   const profile = ITBI_PADROES[key];
   if (!profile && key !== "PR/Curitiba") throw new Error("Não há padrão de ITBI para este município.");
@@ -53,6 +55,12 @@ function calcularITBI({ uf, municipio, compra, financiado, fgts, subsidio, valor
   const recursos = BigInt(compra) - BigInt(financiado) - BigInt(fgts) - BigInt(subsidio);
   if (recursos < 0n) throw new Error("A soma do financiamento, FGTS e subsídio não pode superar o valor de compra.");
   const proprios = Number(recursos);
+  const isencao = ITBI_ISENCAO_MCMV_POA;
+  if (key === isencao.chave && banco === isencao.banco && modalidade === isencao.modalidade && compra <= isencao.limiteCompra) {
+    return { total: 0, isento: true, proprios, subsidio, excedente: 0, profile,
+      linhas: [{ descricao: "Isenção MCMV (Caixa), imóvel até R$ 332.260,50", base: compra, aliquotaBP: 0, imposto: 0 }],
+      motivo: "Isenção de ITBI: Porto Alegre, Caixa MCMV, valor de compra até R$ 332.260,50 (padrão RTx)." };
+  }
   const linhas = [];
   const add = (descricao, base, aliquotaBP) => linhas.push({ descricao, base, aliquotaBP, imposto: impostoEmCentavos(base, aliquotaBP) });
   let excedente = 0;
@@ -427,6 +435,7 @@ function updateITBI(strict = false) {
     }
     itbiEstimate = calcularITBI({ uf: get("uf").value, municipio: get("municipio").value,
       ...operation,
+      banco: get("banco").value, modalidade: get("modalidade").value,
       valorVenal: venal });
     setMoneyValue("itbi", itbiEstimate.total);
     get("itbi-status").textContent = itbiEstimate.motivo;
@@ -460,7 +469,7 @@ function renderITBI() {
   }));
   get("itbi-total").textContent = formatMoney(itbiEstimate.total);
   const limit = itbiEstimate.profile?.limite;
-  get("itbi-observacao").textContent = `${itbiEstimate.motivo} ${limit !== undefined && limit !== null
+  get("itbi-observacao").textContent = `${itbiEstimate.motivo} ${!itbiEstimate.isento && limit !== undefined && limit !== null
     ? `Limite combinado: ${formatMoney(limit)}. Excedente tributado a 3%: ${formatMoney(itbiEstimate.excedente ?? null)}.` : ""} Valores arredondados por parcela para centavos e sujeitos à confirmação do município.`;
   get("itbi-fonte-wrap").hidden = get("municipio").value !== "Curitiba";
   get("itbi-fonte").href = ITBI_CURITIBA_FONTE;

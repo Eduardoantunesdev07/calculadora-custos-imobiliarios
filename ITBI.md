@@ -18,6 +18,10 @@ Em Porto Alegre, o limite e compartilhado pelo financiamento e FGTS, nunca aplic
 
 Exemplo do usuario: compra R$ 700.000, financiamento R$ 500.000, FGTS R$ 50.000, sem subsidio. Base reduzida R$ 410.794,80, excedente R$ 139.205,20 e recursos proprios R$ 150.000. Imposto: R$ 2.053,97 + R$ 4.176,16 + R$ 4.500,00 = R$ 10.730,13.
 
+### Isencao Porto Alegre + Caixa MCMV (padrao RTx, 30/11/2026)
+
+Quando o imovel for de Porto Alegre, o banco for Caixa, a modalidade for MCMV e o valor de compra for ate R$ 332.260,50 (inclusive), o ITBI e R$ 0,00. Acima desse valor, ou com outro banco ou modalidade, valem as aliquotas da tabela acima. A regra fica em ITBI_ISENCAO_MCMV_POA e no inicio de calcularITBI (script.js e versao-cliente/regras-calculo.js); calcularITBI recebe banco e modalidade para aplica-la. Parametro informado pela RTx, sujeito a confirmacao do municipio.
+
 ## Curitiba
 
 Fontes consultadas em 13/10/2026: [LC 148/2025, art. 1, alteracao do art. 11](https://legisladocexterno.curitiba.pr.gov.br/VisualizarHTML.aspx?id=454104) e [LC 108/2017, art. 9](https://mid.curitiba.pr.gov.br/2018/00217721.pdf).
