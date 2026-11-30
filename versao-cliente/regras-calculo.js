@@ -167,7 +167,15 @@ const SELOS_RS = {
   atos: [[1000.00, 19.90], [50000.00, 39.00], [150000.00, 59.80], [300000.00, 80.80]],
   teto: 100.20
 };
-const ISS_INFORMADO = { "RS/Porto Alegre": 5.26 };
+// ISS repassado pelo cartório sobre os emolumentos (%), informado pela RTx em 30/11/2026.
+// Curitiba/PR usa CURITIBA_REGISTRO.iss (5%).
+const ISS_INFORMADO = {
+  "RS/Porto Alegre": 5.26,
+  "RS/Canoas": 3,
+  "RS/São Leopoldo": 3,
+  "RS/Novo Hamburgo": 3,
+  "RS/Alvorada": 0.5
+};
 const CURITIBA_REGISTRO = {
   iss: 5, fundepBP: 500, funrejusBP: 20,
   seloRegistro: 800, seloPequeno: 100, seloPrenotacao: 25,
