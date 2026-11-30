@@ -279,10 +279,10 @@ test("Curitiba na pagina: total completo automatico, ajustes e troca de municipi
   p.set("registro-funrejus-pr","");p.set("registro-selos-pr","");p.set("registro-fundos-pr","");p.set("registro-iss","");
   assert.equal(p.elements.registro.value,"2.695,31");
   p.set("uf","RS","change");p.set("municipio","Canoas","change");
-  assert.equal(p.elements["registro-iss"].value,"");
-  assert.equal(p.elements.registro.value,"2.109,40");
+  assert.equal(p.elements["registro-iss"].value,"3");
+  assert.equal(p.elements.registro.value,"2.167,70");
   assert.equal(p.calculate(),true);
-  assert.match(p.elements.pendencias.textContent,/ISS/);
+  assert.equal(p.elements.pendencias.textContent,"");
 });
 
 test("Rejeita valores e percentuais invalidos", () => {
@@ -336,8 +336,8 @@ test("Impressao compacta: banco, modalidade, cidade e custos atualizados em qual
   const updated=p.elements["impressao-operacao"].children;
   assert.match(updated[0].children[1].textContent,/Santander/);
   assert.equal(updated[1].children[1].textContent,"Canoas / RS");
-  assert.match(p.elements["total-label"].textContent,/Subtotal/);
-  assert.match(p.elements.pendencias.textContent,/ISS/);
+  assert.equal(p.elements["total-label"].textContent,"Total estimado");
+  assert.equal(p.elements.pendencias.textContent,"");
   assert.ok(p.elements["data-resumo"].textContent);
 });
 
@@ -445,13 +445,13 @@ test("Pagina: tabela, resumo e impressao usam o mesmo total", () => {
 test("Pagina: municipio muda ISS e limpa ajustes para nao reaproveitar outra cidade", () => {
   const p=page();p.set("registro-selo-compra",59.80);
   p.set("municipio","Canoas","change");
-  assert.equal(p.elements["registro-iss"].value,"");
+  assert.equal(p.elements["registro-iss"].value,"3");
   assert.equal(p.elements["registro-selo-compra"].value,"");
-  assert.equal(p.elements.registro.value,"2.109,40");
+  assert.equal(p.elements.registro.value,"2.167,70");
   p.set("itbi",6000);assert.equal(p.calculate(),true);
-  assert.match(p.elements.pendencias.textContent,/ISS/);
-  assert.equal(p.elements["total-label"].textContent,"Subtotal das despesas informadas");
-  p.set("registro-iss",0);assert.equal(p.calculate(),true);
+  assert.equal(p.elements.pendencias.textContent,"");
+  assert.equal(p.elements["total-label"].textContent,"Total estimado");
+  p.set("registro-iss",0);assert.equal(p.elements.registro.value,"2.109,40");assert.equal(p.calculate(),true);
   p.set("itbi",6000);assert.equal(p.calculate(),true);
   assert.equal(p.elements["total-label"].textContent,"Total estimado");
 });
@@ -696,4 +696,17 @@ test("Curitiba em novembro/2026: FUNREJUS somado ao registro (sem pendência)", 
   assert.equal(r.funrejus,40000);
   assert.equal(r.completo,true);
   assert.equal(r.total,269531);
+});
+
+test("ISS cadastrado por município: registro completo em todas as cidades", () => {
+  const esperado={"RS/Porto Alegre":5.26,"RS/Canoas":3,"RS/São Leopoldo":3,"RS/Novo Hamburgo":3,"RS/Alvorada":0.5};
+  for (const [chave,pct] of Object.entries(esperado)) {
+    const [uf,municipio]=chave.split("/");
+    const r=calcularRegistro({uf,municipio,base:20000000,divida:16000000,issPercentual:pct,data:new Date(2026,10,30)});
+    assert.equal(r.completo,true,chave);
+    assert.equal(r.iss,Math.round(r.emolumentos*pct/100),chave);
+  }
+  const cwb=calcularRegistro({uf:"PR",municipio:"Curitiba",base:20000000,divida:16000000,data:new Date(2026,10,30)});
+  assert.equal(cwb.issPercentual,5);
+  assert.equal(cwb.completo,true);
 });
