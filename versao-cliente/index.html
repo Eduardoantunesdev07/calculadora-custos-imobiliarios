@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Estimativa de custos | RTx</title>
+  <meta name="description" content="Estimativa inicial de ITBI, registro, taxa bancária e despachante para compra de imóvel financiado.">
+  <script>
+    (() => {
+      try {
+        const saved = localStorage.getItem("rtx-theme");
+        const system = window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
+        document.documentElement.dataset.theme = saved || system;
+      } catch { document.documentElement.dataset.theme = "dark"; }
+    })();
+  </script>
+  <link rel="stylesheet" href="style.css">
+  <!-- Regras de cálculo (motor compartilhado com o sistema interno) -->
+  <script src="regras-calculo.js" defer></script>
+  <!-- Interface da versão cliente/corretor -->
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <main>
+    <header class="app-header">
+      <div class="brand">
+        <div class="brand-logo"><img src="logo-rtx.jpeg" alt="RTx - Assessoria em crédito imobiliário" width="152" height="84"></div>
+        <div>
+          <p class="eyebrow">RTX · ASSESSORIA EM CRÉDITO IMOBILIÁRIO</p>
+          <h1>Estimativa de custos do financiamento</h1>
+          <p class="app-subtitle">ITBI, registro do imóvel, taxa bancária e despachante em poucos passos.</p>
+        </div>
+      </div>
+      <div class="header-actions">
+        <button id="theme-toggle" type="button" class="secondary theme-toggle" aria-pressed="false">
+          <span aria-hidden="true" class="theme-toggle-icon"></span>
+          <span id="theme-toggle-label">Tema claro</span>
+        </button>
+        <button id="imprimir" type="button" class="secondary print-button" disabled>Imprimir / PDF</button>
+      </div>
+    </header>
+
+    <form id="estimador" class="simulator" novalidate>
+      <!-- ================= 01 | Dados da operação ================= -->
+      <aside class="editor" aria-labelledby="dados-titulo">
+        <div class="section-heading"><span class="section-index">01</span><h2 id="dados-titulo">Dados da operação</h2></div>
+        <div class="field-grid">
+          <div class="field"><label for="uf">Estado</label><select id="uf" required><option value="RS">RS</option><option value="PR">PR</option></select></div>
+          <div class="field"><label for="municipio">Município</label><select id="municipio" required></select></div>
+          <div class="field"><label for="compra">Valor de compra (R$)</label><input id="compra" class="money" type="text" inputmode="decimal" autocomplete="off" placeholder="0,00" required></div>
+          <div class="field"><label for="financiado">Financiado pelo banco (R$)</label><input id="financiado" class="money" type="text" inputmode="decimal" autocomplete="off" placeholder="0,00" required></div>
+          <div class="field"><label for="fgts">FGTS utilizado (R$)</label><input id="fgts" class="money" type="text" inputmode="decimal" autocomplete="off" placeholder="0,00" required></div>
+          <div class="field"><label for="subsidio">Subsídio (R$)</label><input id="subsidio" class="money" type="text" inputmode="decimal" autocomplete="off" placeholder="0,00" required></div>
+          <div class="field field-wide"><label for="banco">Banco</label><select id="banco" required><option value="">Selecione</option><option value="caixa">Caixa</option><option value="itau">Itaú</option><option value="santander">Santander</option><option value="bradesco">Bradesco</option></select></div>
+          <div class="field field-wide"><label for="modalidade">Modalidade</label><select id="modalidade" required disabled><option value="">Selecione o banco</option></select></div>
+
+          <!-- >>> FLAG 1ª AQUISIÇÃO: lida em app.js (lerDados) e repassada como `sfh` ao cálculo do registro -->
+          <fieldset class="field field-wide choice" aria-describedby="primeira-nota">
+            <legend>1ª aquisição de imóvel?</legend>
+            <div class="segmented">
+              <input type="radio" name="primeira-aquisicao" id="primeira-nao" value="nao" checked><label for="primeira-nao">Não</label>
+              <input type="radio" name="primeira-aquisicao" id="primeira-sim" value="sim"><label for="primeira-sim">Sim</label>
+            </div>
+            <p id="primeira-nota" class="note">Primeiro imóvel residencial financiado pelo SFH: reduz 50% dos emolumentos do registro.</p>
+          </fieldset>
+        </div>
+        <div class="form-actions">
+          <p class="note fill-hint">Informe 0 quando não houver FGTS ou subsídio.</p>
+          <p id="erro" class="error" role="alert" hidden></p>
+          <button type="submit">Calcular estimativa</button>
+        </div>
+      </aside>
+
+      <!-- ================= 02 | Estimativa ================= -->
+      <section class="results-card" aria-labelledby="resultado-titulo">
+        <div class="section-heading"><span class="section-index">02</span><h2 id="resultado-titulo">Estimativa de custos</h2></div>
+
+        <div id="vazio" class="empty-state">
+          <p>Preencha os dados da operação e clique em <strong>Calcular estimativa</strong>.</p>
+          <p class="note">O resultado aparece aqui com o custo de cada etapa e o total aproximado.</p>
+        </div>
+
+        <div id="resultado" hidden aria-live="polite">
+          <div class="summary-heading">
+            <div><p id="local-resumo" class="location"></p><p id="operacao-linha" class="note"></p></div>
+            <p id="selo-primeira" class="badge" hidden>1ª aquisição</p>
+          </div>
+
+          <dl id="custos" class="cost-list"></dl>
+
+          <div class="total-row">
+            <p id="total-label">Total estimado dos custos</p>
+            <p id="total" class="payment"></p>
+            <p id="pendencias" class="note pending" hidden></p>
+          </div>
+
+          <dl class="cost-list cost-secondary">
+            <div><dt>Entrada com recursos próprios<span class="item-note">Compra − financiamento − FGTS − subsídio</span></dt><dd id="entrada"></dd></div>
+            <div><dt>Entrada + custos estimados<span class="item-note">Quanto reservar fora do financiamento</span></dt><dd id="desembolso"></dd></div>
+          </dl>
+
+          <p class="print-only note" id="data-impressao"></p>
+        </div>
+
+        <p class="confirmation">
+          <strong>Estimativa inicial.</strong> Os valores estão sujeitos à conferência documental, às tabelas vigentes
+          e à análise do banco, do município e do cartório. Não inclui o preço do imóvel nem as parcelas do financiamento.
+        </p>
+      </section>
+    </form>
+
+    <footer>RTx · Assessoria em crédito imobiliário. Simulação de caráter informativo; para uma análise completa, fale com a nossa equipe.</footer>
+    <noscript>Ative o JavaScript no navegador para calcular a estimativa.</noscript>
+  </main>
+</body>
+</html>
