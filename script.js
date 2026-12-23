@@ -32,7 +32,9 @@ const ITBI_PADROES = {
   "RS/Canoas": { financiamento: 50, fgts: 300, proprios: 300, limite: null },
   "RS/Novo Hamburgo": { financiamento: 100, fgts: 200, proprios: 200, limite: null },
   "RS/São Leopoldo": { financiamento: 50, fgts: 50, proprios: 200, limite: null },
-  "RS/Alvorada": { financiamento: 100, fgts: 300, proprios: 300, limite: null }
+  "RS/Alvorada": { financiamento: 100, fgts: 300, proprios: 300, limite: null },
+  // Viamão: informado pela RTx em 23/12/2026 (financiamento sem limitador).
+  "RS/Viamão": { financiamento: 50, fgts: 200, proprios: 200, limite: null }
 };
 // Isenção RTx (30/11/2026): Porto Alegre + Caixa + MCMV, valor de compra até R$ 332.260,50 → ITBI R$ 0,00.
 const ITBI_ISENCAO_MCMV_POA = { chave: "RS/Porto Alegre", banco: "caixa", modalidade: "mcmv", limiteCompra: 33226050 };
@@ -159,7 +161,8 @@ const ISS_INFORMADO = {
   "RS/Canoas": 3,
   "RS/São Leopoldo": 3,
   "RS/Novo Hamburgo": 3,
-  "RS/Alvorada": 0.5
+  "RS/Alvorada": 0.5,
+  "RS/Viamão": 5 // conferido com a Calculadora do RI Digital em 23/12/2026
 };
 const CURITIBA_REGISTRO = {
   iss: 5, fundepBP: 500, funrejusBP: 20,
@@ -290,7 +293,7 @@ const form = get("estimador");
 const error = get("erro");
 const THEME_STORAGE_KEY = "rtx-theme";
 const cities = {
-  RS: ["Porto Alegre", "Canoas", "São Leopoldo", "Novo Hamburgo", "Alvorada"],
+  RS: ["Porto Alegre", "Canoas", "São Leopoldo", "Novo Hamburgo", "Alvorada", "Viamão"],
   PR: ["Curitiba"]
 };
 const expenseNames = { itbi: "ITBI informado", registro: "Registro", taxa: "Taxa bancária", despachante: "Despachante" };

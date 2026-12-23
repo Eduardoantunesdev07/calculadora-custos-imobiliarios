@@ -11,6 +11,7 @@ O calculo padrao e automatico, usando os dados da operacao. A aba ITBI permite m
 | Novo Hamburgo | 1% | 2% | 2% | Sem limite |
 | Sao Leopoldo | 0,5% | 0,5% | 2% | Sem limite |
 | Alvorada | 1% | 3% | 3% | Sem limite |
+| Viamao (23/12/2026) | 0,5% | 2% | 2% | Sem limite |
 
 Esses valores foram fornecidos pelo usuario como parametros da estimativa; nao representam uma certificacao independente da legislacao de cada municipio. Recursos proprios = compra - financiamento - FGTS - subsidio. O subsidio nao integra as parcelas tributadas desses padroes.
 

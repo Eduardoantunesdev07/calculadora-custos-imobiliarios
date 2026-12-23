@@ -547,7 +547,7 @@ test("Validacao revela a aba e o ajuste que precisam ser corrigidos", () => {
 });
 
 const itbiOperation = (extra = {}) => ({uf:"RS",municipio:"Porto Alegre",compra:30000000,financiado:20000000,fgts:3000000,subsidio:2000000,...extra});
-for (const [municipio,expected] of [["Porto Alegre",265000],["Canoas",340000],["Novo Hamburgo",360000],["São Leopoldo",215000],["Alvorada",440000]]) {
+for (const [municipio,expected] of [["Porto Alegre",265000],["Canoas",340000],["Novo Hamburgo",360000],["São Leopoldo",215000],["Alvorada",440000],["Viamão",260000]]) {
   test(`ITBI ${municipio}: bases fornecidas e subsidio excluido`, () => {
     const result=calcularITBI(itbiOperation({municipio}));
     assert.equal(result.proprios,5000000);
@@ -699,7 +699,7 @@ test("Curitiba em novembro/2026: FUNREJUS somado ao registro (sem pendência)", 
 });
 
 test("ISS cadastrado por município: registro completo em todas as cidades", () => {
-  const esperado={"RS/Porto Alegre":5.26,"RS/Canoas":3,"RS/São Leopoldo":3,"RS/Novo Hamburgo":3,"RS/Alvorada":0.5};
+  const esperado={"RS/Porto Alegre":5.26,"RS/Canoas":3,"RS/São Leopoldo":3,"RS/Novo Hamburgo":3,"RS/Alvorada":0.5,"RS/Viamão":5};
   for (const [chave,pct] of Object.entries(esperado)) {
     const [uf,municipio]=chave.split("/");
     const r=calcularRegistro({uf,municipio,base:20000000,divida:16000000,issPercentual:pct,data:new Date(2026,10,30)});
@@ -709,4 +709,18 @@ test("ISS cadastrado por município: registro completo em todas as cidades", () 
   const cwb=calcularRegistro({uf:"PR",municipio:"Curitiba",base:20000000,divida:16000000,data:new Date(2026,10,30)});
   assert.equal(cwb.issPercentual,5);
   assert.equal(cwb.completo,true);
+});
+
+test("Viamão: registro confere com a Calculadora do RI Digital (emolumentos, processamento e ISS)", () => {
+  const r=calcularRegistro({uf:"RS",municipio:"Viamão",base:20000000,divida:16000000,issPercentual:5,data:new Date(2026,11,23)});
+  assert.equal(r.compra,106420);
+  assert.equal(r.garantia,86460);
+  assert.equal(r.processamento,1460);
+  assert.equal(r.emolumentos,194340);
+  assert.equal(r.iss,9717);
+  assert.equal(r.completo,true);
+  // Com os selos do RI Digital (R$ 59,80 por registro), o total é exatamente o da calculadora: R$ 2.164,57
+  const ri=calcularRegistro({uf:"RS",municipio:"Viamão",base:20000000,divida:16000000,issPercentual:5,seloCompra:5980,seloGarantia:5980,data:new Date(2026,11,23)});
+  assert.equal(ri.selos,12400);
+  assert.equal(ri.total,216457);
 });
